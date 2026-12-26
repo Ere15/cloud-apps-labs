@@ -120,7 +120,7 @@ Keycloak соответствует и OpenID Connect, и профилям по�
 
 ## 4 Стенд
 
-Приложение – сервис заявок на ремонт: React за nginx, BFF на FastAPI, PostgreSQL и две реплики Keycloak 26.8. Код и инструкция: https://github.com/Ere15/cloud-apps-labs, папка `lab2-keycloak`. Рабочая версия: https://pcis.jimmyworm.duckdns.org.
+Приложение – сервис заявок на ремонт: React за nginx, BFF на FastAPI, PostgreSQL и две реплики Keycloak 26.8. Код и инструкция: https://github.com/Ere15/cloud-apps-labs, папка `lab2-keycloak`. Рабочая версия: https://pcis.jimmyworm.duckdns.org. Логины: `client`, `master` и `admin`, пароли указаны в экземпляре для преподавателя.
 
 BFF (Backend for Frontend) – сервер, который обслуживает только этот фронт. Он проходит сценарий Authorization Code с PKCE и хранит токены у себя, а браузер получает лишь cookie с номером сессии, недоступную для JavaScript. Поэтому внедрённый на страницу чужой скрипт не сможет украсть токен. Роли три: клиент создаёт заявки и видит свои, мастер видит все и меняет статус, администратор ещё и удаляет.
 
