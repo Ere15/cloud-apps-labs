@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 from docx import Document
+from docx.enum.section import WD_SECTION
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_TAB_ALIGNMENT, WD_TAB_LEADER
 from docx.oxml import OxmlElement
@@ -25,15 +26,28 @@ CENTER, JUSTIFY, LEFT = WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.JUSTIFY, W
 UNNUMBERED = ("ВВЕДЕНИЕ", "ЗАКЛЮЧЕНИЕ", "СПИСОК")
 
 
-def setup():
-    doc = Document()
-    page = doc.sections[0]
+def fill_title(doc, title):
+    department = next(item for item in doc.paragraphs if item.text.startswith("КАФЕДРА"))
+    department.runs[0].text = "КАФЕДРА № ____"
+    cells = [row.cells[0].paragraphs[0] for row in doc.tables[1].rows]
+    cells[1].alignment = CENTER
+    cells[1].add_run(title.upper()).font.size = Pt(14)
+    cells[2].add_run("Проектирование облачных приложений").font.size = Pt(12)
+    year = next(run for run in doc.paragraphs[-1].runs if run.text == "20__")
+    year.text = "2026"
+
+
+def setup(title):
+    # Титул – бланк ГУАП: https://guap.ru/regdocs/docs/uch, «Титульные листы», «Реферат».
+    doc = Document(Path(__file__).with_name("titul-guap.docx"))
+    fill_title(doc, title)
+    page = doc.add_section(WD_SECTION.NEW_PAGE)
     page.page_width, page.page_height = Mm(210), Mm(297)
     page.left_margin, page.right_margin = Mm(30), Mm(15)
     page.top_margin = page.bottom_margin = Mm(20)
     page.footer_distance = Mm(10)
-    page.different_first_page_header_footer = True  # на титуле номера страницы нет
-    for name in ("Normal", "Heading 1", "Heading 2"):
+    page.footer.is_linked_to_previous = False  # на титуле номера страницы нет
+    for name in ("Heading 1", "Heading 2"):
         style = doc.styles[name]
         style.font.name, style.font.size = "Times New Roman", Pt(12)
         style.font.color.rgb = RGBColor(0, 0, 0)
@@ -86,43 +100,18 @@ def paragraph(doc, text, align=JUSTIFY, indent=True, size=None, before=0, after=
     return item
 
 
-def title_page(doc, title):
-    def line(text, align=CENTER, before=0, size=None):
-        return paragraph(doc, text, align, False, size, before, 0, 1.0)
-
-    def signature(cells):
-        table = doc.add_table(2, len(cells))
-        for column, (value, caption) in enumerate(cells):
-            for row, text in enumerate((value, caption)):
-                cell = table.cell(row, column).paragraphs[0]
-                cell.alignment = CENTER
-                cell.paragraph_format.line_spacing = 1.0
-                add_text(cell, text, 12 if row == 0 else 9)
-        return table
-
-    blank = "_" * 22
-    line("МИНИСТЕРСТВО НАУКИ И ВЫСШЕГО ОБРАЗОВАНИЯ РОССИЙСКОЙ ФЕДЕРАЦИИ")
-    line("Федеральное государственное автономное образовательное учреждение высшего образования", before=6)
-    line("«Санкт-Петербургский государственный университет аэрокосмического приборостроения»")
-    line("КАФЕДРА № ______", before=24)
-    line("РАБОТА ЗАЩИЩЕНА С ОЦЕНКОЙ ____________", LEFT, 60)
-    line("ПРЕПОДАВАТЕЛЬ", LEFT, 12)
-    line("", LEFT, 12)
-    signature([(blank, "должность, уч. степень, звание"), (blank, "подпись, дата"), (blank, "инициалы, фамилия")])
-    line("РЕФЕРАТ", before=60, size=14)
-    line(title.upper(), before=24, size=14)
-    line("по дисциплине: Проектирование облачных приложений", before=30)
-    line("РАБОТУ ВЫПОЛНИЛ", LEFT, 110)
-    line("", LEFT, 12)
-    signature([("СТУДЕНТ гр. № ________", ""), (blank, "подпись, дата"), (blank, "инициалы, фамилия")])
-    line("Санкт-Петербург 2026", before=90)
-
-
 def table(doc, lines):
     rows = [[cell.strip() for cell in line.strip().strip("|").split("|")] for line in lines]
     widths = [len(cell) for cell in rows[1]]  # число дефисов в разделителе задаёт долю ширины
     del rows[1]
-    grid = doc.add_table(len(rows), len(rows[0]), style="Table Grid")
+    grid = doc.add_table(len(rows), len(rows[0]))
+    borders = OxmlElement("w:tblBorders")  # в бланке нет стиля таблицы с рамкой
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        border = OxmlElement(f"w:{side}")
+        border.set(qn("w:val"), "single")
+        border.set(qn("w:sz"), "4")
+        borders.append(border)
+    grid._tbl.tblPr.append(borders)
     grid.alignment = WD_TABLE_ALIGNMENT.CENTER
     grid.autofit = False
     for column, width in zip(grid.columns, widths):
@@ -145,12 +134,10 @@ def table(doc, lines):
 
 def build(source, pages):
     """Собирает документ. pages: номера страниц для содержания из прошлого прохода."""
-    doc = setup()
     lines = source.read_text().splitlines()
     title = lines[0].removeprefix("# ")
-    title_page(doc, title)
+    doc = setup(title)
     contents = paragraph(doc, "**СОДЕРЖАНИЕ**", CENTER, False, after=6)
-    contents.paragraph_format.page_break_before = True
     headings = [(line.count("#", 0, 3) - 1, line.lstrip("# ")) for line in lines[1:] if line.startswith("##")]
     for level, text in headings:
         item = paragraph(doc, f"{text}\t{pages.get(text, '')}", LEFT, False)
@@ -169,6 +156,7 @@ def build(source, pages):
             if text.startswith(UNNUMBERED):
                 item.alignment = CENTER
             else:
+                item.alignment = LEFT
                 item.paragraph_format.first_line_indent = Cm(1.25)
             item.paragraph_format.page_break_before = first or text.startswith("СПИСОК")
             first = False
@@ -190,7 +178,8 @@ def build(source, pages):
         else:
             paragraph(doc, line)
     target = source.with_suffix(".docx")
-    doc.core_properties.title, doc.core_properties.author = title, ""
+    doc.core_properties.title = title
+    doc.core_properties.author = doc.core_properties.last_modified_by = ""
     doc.save(target)
     subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", source.parent, target],
                    check=True, capture_output=True)
