@@ -1,0 +1,81 @@
+# Лаба 2: то же приложение со входом через две реплики Keycloak. Запуск: docker compose up -d --build
+# Пароли по умолчанию годятся только для своего компьютера, для сервера есть docker-compose.prod.yml.
+name: lab2
+
+x-keycloak: &keycloak
+  build: ./keycloak
+  image: lab2-keycloak
+  restart: unless-stopped
+  mem_limit: 1g
+  environment: &keycloak-env
+    KC_DB_URL_HOST: db
+    KC_DB_USERNAME: keycloak
+    KC_DB_PASSWORD: ${DB_PASSWORD:-db-local}
+    KC_HOSTNAME: ${PUBLIC_URL:-http://localhost:8080}/auth
+    KC_HTTP_ENABLED: "true"
+    KC_PROXY_HEADERS: xforwarded
+    # Реплики находят друг друга через таблицу в общей базе (стек jdbc-ping).
+    KC_CACHE_STACK: jdbc-ping
+    KC_BOOTSTRAP_ADMIN_USERNAME: root
+    KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ROOT_PASSWORD:-root}
+    # Подставляются в realm.json при первом запуске.
+    PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+    OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-secret-local}
+    CLIENT_PASSWORD: ${CLIENT_PASSWORD:-client}
+    MASTER_PASSWORD: ${MASTER_PASSWORD:-master}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+  healthcheck:
+    # В образе нет curl, поэтому запрос делает bash.
+    test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /auth/health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+    interval: 5s
+    timeout: 3s
+    retries: 40
+
+services:
+  db:
+    image: postgres:18.7-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-db-local}
+      DB_PASSWORD: ${DB_PASSWORD:-db-local}
+    volumes:
+      - db:/var/lib/postgresql
+      - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "keycloak", "-d", "keycloak"]
+      interval: 2s
+      retries: 30
+
+  keycloak1:
+    <<: *keycloak
+    depends_on:
+      db: { condition: service_healthy }
+
+  # Вторая реплика ждёт первую: та создаёт схему базы и импортирует realm.
+  keycloak2:
+    <<: *keycloak
+    depends_on:
+      keycloak1: { condition: service_healthy }
+
+  bff:
+    build: ../app/bff
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql://app:${DB_PASSWORD:-db-local}@db:5432/app
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      OIDC_ISSUER: ${PUBLIC_URL:-http://localhost:8080}/auth/realms/service
+      OIDC_INTERNAL_URL: http://web/auth/realms/service
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-secret-local}
+      KEYCLOAK_NODES: keycloak1,keycloak2
+
+  web:
+    build: ../app/frontend
+    restart: unless-stopped
+    depends_on: [bff, keycloak1]
+    volumes: [./nginx.conf:/etc/nginx/conf.d/default.conf:ro]
+    ports: ["127.0.0.1:8080:80"]
+
+volumes:
+  db:

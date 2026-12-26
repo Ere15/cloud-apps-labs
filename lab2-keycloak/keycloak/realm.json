@@ -1,0 +1,67 @@
+{
+  "realm": "service",
+  "displayName": "Сервисный центр",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "bruteForceProtected": true,
+  "accessTokenLifespan": 60,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["ru", "en"],
+  "defaultLocale": "ru",
+  "roles": {
+    "realm": [
+      { "name": "client", "description": "Создаёт заявки и видит только свои" },
+      { "name": "master", "description": "Видит все заявки и меняет статус" },
+      { "name": "admin", "description": "Полный доступ к заявкам" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "service-bff",
+      "name": "Заявки на ремонт",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${OIDC_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["${PUBLIC_URL}/api/callback"],
+      "webOrigins": [],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ],
+  "users": [
+    {
+      "username": "client",
+      "email": "client@example.com",
+      "emailVerified": true,
+      "firstName": "Клиент",
+      "lastName": "Тестовый",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "${CLIENT_PASSWORD}" }],
+      "realmRoles": ["client"]
+    },
+    {
+      "username": "master",
+      "email": "master@example.com",
+      "emailVerified": true,
+      "firstName": "Мастер",
+      "lastName": "Тестовый",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "${MASTER_PASSWORD}" }],
+      "realmRoles": ["master"]
+    },
+    {
+      "username": "admin",
+      "email": "admin@example.com",
+      "emailVerified": true,
+      "firstName": "Администратор",
+      "lastName": "Тестовый",
+      "enabled": true,
+      "credentials": [{ "type": "password", "value": "${ADMIN_PASSWORD}" }],
+      "realmRoles": ["admin"]
+    }
+  ]
+}

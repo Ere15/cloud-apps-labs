@@ -1,0 +1,111 @@
+# Лаба 1: приложение на отказоустойчивом кластере PostgreSQL. Запуск: docker compose up -d --build
+name: lab1
+
+x-etcd: &etcd
+  image: quay.io/coreos/etcd:v3.6.18
+  restart: unless-stopped
+
+x-etcd-env: &etcd-env
+  ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+  ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+  ETCD_INITIAL_CLUSTER: etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+  ETCD_INITIAL_CLUSTER_STATE: new
+  ETCD_INITIAL_CLUSTER_TOKEN: lab1
+  ETCD_DATA_DIR: /etcd-data
+
+x-patroni: &patroni
+  build: ./patroni
+  image: lab1-patroni
+  restart: unless-stopped
+  depends_on: [etcd1, etcd2, etcd3]
+  shm_size: 128m
+
+# Пароли учебные: порты базы наружу не публикуются.
+x-patroni-env: &patroni-env
+  PATRONI_SUPERUSER_USERNAME: postgres
+  PATRONI_SUPERUSER_PASSWORD: ${POSTGRES_PASSWORD:-postgres-local}
+  PATRONI_REPLICATION_USERNAME: replicator
+  PATRONI_REPLICATION_PASSWORD: ${REPLICATION_PASSWORD:-replicator-local}
+  APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app-local}
+
+services:
+  etcd1:
+    <<: *etcd
+    environment:
+      <<: *etcd-env
+      ETCD_NAME: etcd1
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd1:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd1:2380
+    volumes: [etcd1:/etcd-data]
+  etcd2:
+    <<: *etcd
+    environment:
+      <<: *etcd-env
+      ETCD_NAME: etcd2
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd2:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd2:2380
+    volumes: [etcd2:/etcd-data]
+  etcd3:
+    <<: *etcd
+    environment:
+      <<: *etcd-env
+      ETCD_NAME: etcd3
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd3:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd3:2380
+    volumes: [etcd3:/etcd-data]
+
+  patroni1:
+    <<: *patroni
+    environment:
+      <<: *patroni-env
+      PATRONI_NAME: patroni1
+      PATRONI_RESTAPI_CONNECT_ADDRESS: patroni1:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: patroni1:5432
+    volumes: [patroni1:/var/lib/postgresql]
+  patroni2:
+    <<: *patroni
+    environment:
+      <<: *patroni-env
+      PATRONI_NAME: patroni2
+      PATRONI_RESTAPI_CONNECT_ADDRESS: patroni2:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: patroni2:5432
+    volumes: [patroni2:/var/lib/postgresql]
+  patroni3:
+    <<: *patroni
+    environment:
+      <<: *patroni-env
+      PATRONI_NAME: patroni3
+      PATRONI_RESTAPI_CONNECT_ADDRESS: patroni3:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: patroni3:5432
+    volumes: [patroni3:/var/lib/postgresql]
+
+  haproxy:
+    image: haproxy:3.2-alpine
+    restart: unless-stopped
+    depends_on: [patroni1, patroni2, patroni3]
+    volumes: [./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro]
+    ports: ["127.0.0.1:7000:7000"]
+
+  bff:
+    build: ../app/bff
+    restart: unless-stopped
+    depends_on: [haproxy]
+    environment:
+      DATABASE_URL: postgresql://app:${APP_DB_PASSWORD:-app-local}@haproxy:5000/app
+      PATRONI_NODES: patroni1,patroni2,patroni3
+    volumes: [./bench/writer.py:/bench/writer.py:ro]
+
+  web:
+    build: ../app/frontend
+    restart: unless-stopped
+    depends_on: [bff]
+    volumes: [./nginx.conf:/etc/nginx/conf.d/default.conf:ro]
+    ports: ["127.0.0.1:8080:80"]
+
+volumes:
+  etcd1:
+  etcd2:
+  etcd3:
+  patroni1:
+  patroni2:
+  patroni3:

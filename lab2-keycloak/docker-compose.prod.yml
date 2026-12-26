@@ -1,0 +1,40 @@
+# Дополнение для сервера за Traefik. Все секреты обязаны быть в .env рядом с файлом:
+# docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+x-keycloak-prod: &keycloak-prod
+  mem_limit: 800m
+  security_opt: ["no-new-privileges:true"]
+  environment:
+    KC_DB_PASSWORD: ${DB_PASSWORD:?}
+    KC_HOSTNAME: ${PUBLIC_URL:?}/auth
+    KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ROOT_PASSWORD:?}
+    OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?}
+    CLIENT_PASSWORD: ${CLIENT_PASSWORD:?}
+    MASTER_PASSWORD: ${MASTER_PASSWORD:?}
+    ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+
+services:
+  db:
+    mem_limit: 256m
+    security_opt: ["no-new-privileges:true"]
+  keycloak1:
+    <<: *keycloak-prod
+  keycloak2:
+    <<: *keycloak-prod
+  bff:
+    mem_limit: 128m
+    security_opt: ["no-new-privileges:true"]
+  web:
+    mem_limit: 64m
+    security_opt: ["no-new-privileges:true"]
+    ports: !reset []
+    volumes:
+      # Консоль администратора Keycloak наружу не отдаём.
+      - ./nginx-prod.conf:/etc/nginx/extra/prod.conf:ro
+    networks:
+      default:
+      proxy:
+        aliases: [pcis-web]
+
+networks:
+  proxy:
+    external: true
