@@ -125,6 +125,10 @@ def table(doc, lines):
             item.paragraph_format.space_before = item.paragraph_format.space_after = Pt(1.5)
             item.alignment = LEFT
             add_text(item, f"**{text}**" if r == 0 else text, 10)
+    if len(rows) <= 6:  # короткая таблица целиком на одной странице
+        for row in grid.rows[:-1]:
+            for cell in row.cells:
+                cell.paragraphs[0].paragraph_format.keep_with_next = True
     for row in grid.rows:  # строка не разрывается между страницами
         row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
     header = OxmlElement("w:tblHeader")
