@@ -3,7 +3,6 @@
 name: lab2
 
 x-keycloak: &keycloak
-  build: ./keycloak
   image: lab2-keycloak
   restart: unless-stopped
   mem_limit: 1g
@@ -48,12 +47,14 @@ services:
 
   keycloak1:
     <<: *keycloak
+    build: ./keycloak  # один раз на обе реплики
     depends_on:
       db: { condition: service_healthy }
 
   # Вторая реплика ждёт первую: та создаёт схему базы и импортирует realm.
   keycloak2:
     <<: *keycloak
+    pull_policy: never
     depends_on:
       keycloak1: { condition: service_healthy }
 

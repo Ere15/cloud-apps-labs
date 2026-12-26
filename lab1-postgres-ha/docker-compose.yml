@@ -14,7 +14,6 @@ x-etcd-env: &etcd-env
   ETCD_DATA_DIR: /etcd-data
 
 x-patroni: &patroni
-  build: ./patroni
   image: lab1-patroni
   restart: unless-stopped
   depends_on: [etcd1, etcd2, etcd3]
@@ -56,6 +55,7 @@ services:
 
   patroni1:
     <<: *patroni
+    build: ./patroni  # один раз на все узлы
     environment:
       <<: *patroni-env
       PATRONI_NAME: patroni1
@@ -64,6 +64,7 @@ services:
     volumes: [patroni1:/var/lib/postgresql]
   patroni2:
     <<: *patroni
+    pull_policy: never
     environment:
       <<: *patroni-env
       PATRONI_NAME: patroni2
@@ -72,6 +73,7 @@ services:
     volumes: [patroni2:/var/lib/postgresql]
   patroni3:
     <<: *patroni
+    pull_policy: never
     environment:
       <<: *patroni-env
       PATRONI_NAME: patroni3
