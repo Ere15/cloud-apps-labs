@@ -1,7 +1,6 @@
 # Дополнение для сервера за Traefik. Все секреты обязаны быть в .env рядом с файлом:
 # docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 x-keycloak-prod: &keycloak-prod
-  mem_limit: 800m
   security_opt: ["no-new-privileges:true"]
   environment:
     KC_DB_PASSWORD: ${DB_PASSWORD:?}
