@@ -64,4 +64,4 @@ docker compose exec -T <лидер> pg_restore -h /var/run/postgresql -U postgre
 ./bench/failover.py sync-kill-leader --runs 1    # один прогон
 ```
 
-Нужен Python 3 на компьютере. Скрипт пишет в базу, убивает узлы и дописывает результат в [bench/results.csv](bench/results.csv). Разбор результатов есть в [реферате](docs/report.pdf).
+Нужен Python 3 на компьютере. Скрипт пишет в базу, убивает узлы и дописывает результат в [bench/results.csv](bench/results.csv). Разбор результатов есть в [отчёте](docs/report.pdf).

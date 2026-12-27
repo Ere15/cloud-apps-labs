@@ -5,7 +5,7 @@
 # ///
 """Собирает report.docx и report.pdf из report.md по шаблону ГУАП.
 
-Запуск: docs/build_report.py lab1-postgres-ha/docs/report.md
+Запуск: docs/build_report.py lab1-postgres-ha/docs/report.md [группа] ["И.О. Фамилия"]
 Поддерживает только то, что есть в отчётах: заголовки, абзацы, списки, таблицы, рисунки, **жирный** и `код`.
 Нужны LibreOffice и pdftotext.
 """
@@ -27,18 +27,23 @@ UNNUMBERED = ("ВВЕДЕНИЕ", "ЗАКЛЮЧЕНИЕ", "СПИСОК")
 
 
 def fill_title(doc, title):
-    department = next(item for item in doc.paragraphs if item.text.startswith("КАФЕДРА"))
-    department.runs[0].text = "КАФЕДРА № ____"
-    cells = [row.cells[0].paragraphs[0] for row in doc.tables[1].rows]
+    next(item for item in doc.paragraphs if item.text.startswith("КАФЕДРА")).runs[1].text = "43"
+    teacher, topic, student = doc.tables
+    cells = [row.cells[0].paragraphs[0] for row in topic.rows]
+    cells[0].runs[-1].text += f" № {NUMBER}"
     cells[1].alignment = CENTER
     cells[1].add_run(title.upper()).font.size = Pt(14)
-    cells[2].add_run("Проектирование облачных приложений").font.size = Pt(12)
-    year = next(run for run in doc.paragraphs[-1].runs if run.text == "20__")
-    year.text = "2026"
+    cells[2].add_run("Проектирование серверных информационных систем").font.size = Pt(12)
+    for table, column, text in ((teacher, 0, "доцент, канд. техн. наук"), (teacher, 4, "П.А. Степанов"),
+                                (student, 1, GROUP), (student, 5, STUDENT)):
+        cell = table.rows[0].cells[column].paragraphs[0]
+        cell.alignment = CENTER
+        cell.add_run(text).font.size = Pt(12)
+    next(run for run in doc.paragraphs[-1].runs if run.text == "20__").text = "2026"
 
 
 def setup(title):
-    # Титул – бланк ГУАП: https://guap.ru/regdocs/docs/uch, «Титульные листы», «Реферат».
+    # Титул – бланк ГУАП: https://guap.ru/regdocs/docs/uch, «Титульные листы», «Отчет о лабораторной работе».
     doc = Document(Path(__file__).with_name("titul-guap.docx"))
     fill_title(doc, title)
     page = doc.add_section(WD_SECTION.NEW_PAGE)
@@ -199,6 +204,8 @@ def build(source, pages):
 
 
 source = Path(sys.argv[1])
+GROUP, STUDENT = (sys.argv[2:4] + ["", ""])[:2]  # в репозитории поля студента пустые
+NUMBER = re.search(r"lab(\d)-", str(source.resolve()))[1]
 pages, _ = build(source, {})
 pages, total = build(source, pages)
 sources = total - next(number for name, number in pages.items() if name.startswith("СПИСОК")) + 1

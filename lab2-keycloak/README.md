@@ -74,4 +74,4 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ./bench/hash.py        # около 6 минут, нужен Python 3
 ```
 
-Скрипт на время останавливает вторую реплику и пишет результат в [bench/results.csv](bench/results.csv). Разбор есть в [реферате](docs/report.pdf).
+Скрипт на время останавливает вторую реплику и пишет результат в [bench/results.csv](bench/results.csv). Разбор есть в [отчёте](docs/report.pdf).
